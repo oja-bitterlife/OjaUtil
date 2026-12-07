@@ -6,8 +6,8 @@ from .CurveData import (
 )
 
 # 編集中の(選択中の)Curve / Curves のポイントにキーを打つ
-#   Curve : co(ベジェはハンドルも) / tilt / radius
-#   Curves: position / radius / tilt(ベジェはハンドル、NURBSは重みも)
+#   Curve : co(ベジェはハンドルも) / tilt
+#   Curves: position / tilt(ベジェはハンドル、NURBSは重みも)
 
 # 互換用(他のモジュールから使われていた名前)
 get_edit_curves = get_edit_objects

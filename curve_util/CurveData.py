@@ -9,7 +9,7 @@ from bpy_extras import anim_utils
 #   Curves: points[カーブの先頭番号 + ポイント番号](全カーブ通しの番号)
 #
 # カーブ間でコピーするときは、プロパティを共通の名前(セマンティック)に置き換える
-#   co(位置 xyz) / w(NURBSの重み) / tilt / radius / hl(左ハンドル) / hr(右ハンドル)
+#   co(位置 xyz) / w(NURBSの重み) / tilt / hl(左ハンドル) / hr(右ハンドル)
 
 CURVE_OBJECT_TYPES = {'CURVE', 'CURVES'}
 
@@ -195,12 +195,12 @@ def point_paths(obj, ci, pi, kind):
     if obj.type == 'CURVE':
         if kind == 'BEZIER':
             base = f"splines[{ci}].bezier_points[{pi}]."
-            return [base + p for p in ("co", "handle_left", "handle_right", "tilt", "radius")]
+            return [base + p for p in ("co", "handle_left", "handle_right", "tilt")]
         base = f"splines[{ci}].points[{pi}]."
-        return [base + p for p in ("co", "tilt", "radius")]
+        return [base + p for p in ("co", "tilt")]
     data = obj.data
     g = data.curves[ci].first_point_index + pi
-    paths = [f"points[{g}].position", f"points[{g}].radius", f'attributes["tilt"].data[{g}].value']
+    paths = [f"points[{g}].position", f'attributes["tilt"].data[{g}].value']
     if kind == 'BEZIER':
         paths += [f'attributes["handle_left"].data[{g}].vector', f'attributes["handle_right"].data[{g}].vector']
     elif kind == 'NURBS' and data.attributes.get('nurbs_weight') is not None:
@@ -212,9 +212,9 @@ def to_semantic(obj, prop, array_index):
     if obj.type == 'CURVE':
         if prop == 'co':
             return ('co', array_index) if array_index < 3 else ('w', 0)
-        table = {'handle_left': 'hl', 'handle_right': 'hr', 'tilt': 'tilt', 'radius': 'radius'}
+        table = {'handle_left': 'hl', 'handle_right': 'hr', 'tilt': 'tilt'}
     else:
-        table = {'position': 'co', 'radius': 'radius', 'tilt': 'tilt', 'nurbs_weight': 'w',
+        table = {'position': 'co', 'tilt': 'tilt', 'nurbs_weight': 'w',
                  'handle_left': 'hl', 'handle_right': 'hr'}
     sem = table.get(prop)
     if sem is None:
@@ -226,7 +226,7 @@ def from_semantic(obj, ci, pi, kind, sem, comp):
     if obj.type == 'CURVE':
         if kind == 'BEZIER':
             base = f"splines[{ci}].bezier_points[{pi}]."
-            table = {'co': 'co', 'hl': 'handle_left', 'hr': 'handle_right', 'tilt': 'tilt', 'radius': 'radius'}
+            table = {'co': 'co', 'hl': 'handle_left', 'hr': 'handle_right', 'tilt': 'tilt'}
             if sem not in table:
                 return None
             return base + table[sem], comp
@@ -235,15 +235,13 @@ def from_semantic(obj, ci, pi, kind, sem, comp):
             return base + "co", comp
         if sem == 'w':
             return base + "co", 3
-        if sem in ('tilt', 'radius'):
+        if sem == 'tilt':
             return base + sem, 0
         return None
     data = obj.data
     g = data.curves[ci].first_point_index + pi
     if sem == 'co':
         return f"points[{g}].position", comp
-    if sem == 'radius':
-        return f"points[{g}].radius", 0
     if sem == 'tilt':
         ensure_float_attribute(data, 'tilt')
         return f'attributes["tilt"].data[{g}].value', 0
@@ -292,19 +290,19 @@ def group_point_channels(obj):
 
 # ポイントの値の読み書き(コピー用)
 # *****************************************************************************
-# {(カーブ番号, ポイント番号): {'co':(x,y,z), 'w', 'tilt', 'radius', 'hl', 'hr', 'hlt', 'hrt'}}
+# {(カーブ番号, ポイント番号): {'co':(x,y,z), 'w', 'tilt', 'hl', 'hr', 'hlt', 'hrt'}}
 def read_point_values(obj):
     values = {}
     if obj.type == 'CURVE':
         for si, spline in enumerate(obj.data.splines):
             if spline.type == 'BEZIER':
                 for pi, p in enumerate(spline.bezier_points):
-                    values[(si, pi)] = {'co': tuple(p.co), 'tilt': p.tilt, 'radius': p.radius,
+                    values[(si, pi)] = {'co': tuple(p.co), 'tilt': p.tilt,
                                         'hl': tuple(p.handle_left), 'hr': tuple(p.handle_right),
                                         'hlt': p.handle_left_type, 'hrt': p.handle_right_type}
             else:
                 for pi, p in enumerate(spline.points):
-                    values[(si, pi)] = {'co': tuple(p.co.xyz), 'w': p.co.w, 'tilt': p.tilt, 'radius': p.radius}
+                    values[(si, pi)] = {'co': tuple(p.co.xyz), 'w': p.co.w, 'tilt': p.tilt}
         return values
 
     data = obj.data
@@ -317,7 +315,7 @@ def read_point_values(obj):
         kind = curves_kind(data, ci)
         for pi in range(size):
             g = first + pi
-            v = {'co': tuple(data.points[g].position), 'radius': data.points[g].radius,
+            v = {'co': tuple(data.points[g].position),
                  'tilt': tilt.data[g].value if tilt is not None else 0.0}
             if kind == 'NURBS':
                 v['w'] = weight.data[g].value if weight is not None else 1.0
@@ -347,7 +345,6 @@ def write_point_values(obj, values):
                         p.handle_left = v['hl']
                         p.handle_right = v['hr']
                     p.tilt = v['tilt']
-                    p.radius = v['radius']
             else:
                 for pi, p in enumerate(spline.points):
                     v = values.get((si, pi))
@@ -356,7 +353,6 @@ def write_point_values(obj, values):
                     x, y, z = v['co']
                     p.co = (x, y, z, v.get('w', p.co.w))
                     p.tilt = v['tilt']
-                    p.radius = v['radius']
         obj.data.update_tag()
         return
 
@@ -370,7 +366,6 @@ def write_point_values(obj, values):
                 continue
             g = first + pi
             data.points[g].position = v['co']
-            data.points[g].radius = v['radius']
             tilt.data[g].value = v['tilt']
             if kind == 'NURBS' and 'w' in v:
                 ensure_float_attribute(data, 'nurbs_weight', fill=1.0).data[g].value = v['w']

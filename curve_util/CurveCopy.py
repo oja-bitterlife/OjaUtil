@@ -7,7 +7,7 @@ from .CurveData import (
 )
 
 # アクティブな Curve / Curves から、選択中の同じ構成の Curve / Curves へコピーする
-#   ・ポイント(座標・ハンドル・tilt・radius)のコピー
+#   ・ポイント(座標・ハンドル・tilt)のコピー
 #   ・ポイントのアニメーション(キー)のコピー
 # Curve <-> Curves の間でもコピーできる(カーブ数とカーブごとのポイント数が同じものが対象)
 
@@ -90,7 +90,7 @@ def copy_point_animation(context, src, dst):
         try:
             dst.data.keyframe_insert(data_path, index=index, frame=frame, group=group)
         except TypeError:
-            # 配列でないプロパティ(tilt / radius など)は index を指定できない
+            # 配列でないプロパティ(tilt など)は index を指定できない
             dst.data.keyframe_insert(data_path, frame=frame, group=group)
         dst_fc = get_channelbag(dst.data).fcurves.find(data_path, index=index)
         if dst_fc is not None:
