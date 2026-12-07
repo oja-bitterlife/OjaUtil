@@ -1,6 +1,6 @@
 import bpy
 from . import UI_Setting
-from .curve_util import CurveKey, CurveChannel, CurveMirror, CurveCopy, CurveDelete
+from .curve_util import CurveKey, CurveChannel, CurveMirror, CurveCopy, CurveDelete, CurveAttribute
 
 
 # Main UI
@@ -27,6 +27,8 @@ class OjaUtil_PT_CurveUtil_ui(bpy.types.Panel):
         col.operator("ojautil.curve_copy_points_from_active", icon='PASTEDOWN')
         col.operator("ojautil.curve_copy_animation_from_active", icon='ACTION')
 
+        CurveAttribute.draw_attribute_ui(self.layout, context)
+
 
 # register/unregister
 # *****************************************************************************
@@ -36,6 +38,7 @@ modules = [
     CurveMirror,
     CurveCopy,
     CurveDelete,
+    CurveAttribute,
 ]
 
 def register():
